@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Capacity Counter — Team Dashboard</title>
+<title>Capacity Counter — Range Edition</title>
 <style>
   :root {
     --bg: #0f111a; --panel: #1b1e2b; --line: #2e3445;
     --text: #e8eefc; --sub: #94a3b8; --primary: #3b82f6;
     --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --muted: #334155;
+    --risk-bar: rgba(59, 130, 246, 0.3); /* The uncertainty zone color */
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
   * { box-sizing: border-box; }
@@ -17,16 +18,13 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
 
-  /* Layout */
   .container { max-width: 1400px; margin: 0 auto; padding: 20px; display: grid; gap: 20px; }
-  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.5px; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; }
   
-  /* Cards */
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .p-4 { padding: 16px; }
   
-  /* Inputs & Buttons */
+  /* Buttons & Inputs */
   button { cursor: pointer; font-family: inherit; }
   .btn {
     background: var(--muted); color: var(--text); border: 1px solid var(--line);
@@ -38,9 +36,9 @@
   
   input[type="number"] {
     background: #131620; border: 1px solid var(--line); color: var(--text);
-    border-radius: 6px; padding: 6px 8px; width: 60px; font-family: var(--font-mono);
+    border-radius: 6px; padding: 6px 8px; width: 50px; font-family: var(--font-mono); font-size: 12px;
   }
-  
+
   /* Utility */
   .row { display: flex; align-items: center; gap: 10px; }
   .between { justify-content: space-between; }
@@ -53,17 +51,20 @@
   .pill.warn { background: rgba(245, 158, 11, 0.15); color: var(--warn); border-color: rgba(245, 158, 11, 0.2); }
   .pill.bad { background: rgba(239, 68, 68, 0.15); color: var(--bad); border-color: rgba(239, 68, 68, 0.2); }
   
-  /* Dashboard Summary (New Feature) */
+  /* Dashboard */
   .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
   .stat-box { background: var(--panel); padding: 16px; display: flex; flex-direction: column; gap: 4px; }
   .stat-label { color: var(--sub); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
-  .stat-val { font-size: 24px; font-weight: 700; font-family: var(--font-mono); }
+  .stat-val { font-size: 20px; font-weight: 700; font-family: var(--font-mono); }
+  .stat-sub { font-size: 12px; color: var(--sub); }
 
-  /* Settings Area */
-  .settings-bar { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; background: #161924; border-bottom: 1px solid var(--line); padding: 12px 16px; font-size: 13px; color: var(--sub); }
-  .hour-input-group { display: flex; align-items: center; gap: 6px; }
+  /* Settings */
+  .settings-bar { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; background: #161924; border-bottom: 1px solid var(--line); padding: 12px 16px; font-size: 13px; color: var(--sub); }
+  .range-inputs { display: flex; align-items: center; gap: 4px; }
+  .range-inputs span { min-width: 20px; font-weight: bold; color: var(--text); }
+  .dash { color: var(--sub); padding: 0 2px; }
 
-  /* Main Table */
+  /* Table */
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; min-width: 1000px; }
   th { text-align: left; padding: 12px 16px; color: var(--sub); font-size: 12px; font-weight: 500; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -74,29 +75,53 @@
   /* Size Controls */
   .size-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 220px; }
   .size-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .size-lbl { font-size: 10px; color: var(--sub); font-weight: bold; }
   .bubble-btn {
     width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line);
-    background: #232836; color: var(--sub); display: grid; place-items: center; font-size: 14px;
-    padding: 0; user-select: none;
+    background: #232836; color: var(--sub); display: grid; place-items: center; font-size: 14px; padding: 0;
   }
   .bubble-btn:hover { background: var(--primary); color: white; border-color: var(--primary); }
   .bubble-btn:active { transform: translateY(1px); }
   .count-val { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--text); }
 
-  /* Progress Bar */
-  .progress-track { height: 6px; width: 100%; background: #111; border-radius: 99px; overflow: hidden; margin-top: 6px; }
-  .progress-fill { height: 100%; background: var(--ok); transition: width 0.3s ease, background 0.3s ease; }
-  .progress-fill.warn { background: var(--warn); }
-  .progress-fill.bad { background: var(--bad); }
+  /* COMPLEX PROGRESS BAR */
+  .bar-container { position: relative; height: 24px; background: #111; border-radius: 4px; margin-top: 6px; overflow: hidden; border: 1px solid var(--line); }
+  /* The "Safe" zone (Minimum hours) */
+  .bar-solid { 
+    position: absolute; left: 0; top: 0; bottom: 0; 
+    background: var(--primary); z-index: 2; border-right: 1px solid rgba(0,0,0,0.5);
+    transition: width 0.3s;
+  }
+  /* The "Risk" zone (Max hours - Min hours) */
+  .bar-risk { 
+    position: absolute; left: 0; top: 0; bottom: 0; 
+    background: repeating-linear-gradient(
+      45deg,
+      rgba(59, 130, 246, 0.2),
+      rgba(59, 130, 246, 0.2) 5px,
+      rgba(59, 130, 246, 0.3) 5px,
+      rgba(59, 130, 246, 0.3) 10px
+    );
+    z-index: 1;
+    transition: width 0.3s;
+  }
+  /* The Capacity Line marker */
+  .cap-marker {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; z-index: 10;
+    box-shadow: 0 0 4px rgba(0,0,0,0.8);
+  }
+  
+  /* Context Colors for Bar */
+  .status-ok .bar-solid { background: var(--ok); }
+  .status-ok .bar-risk { background: rgba(34, 197, 94, 0.2); }
+  
+  .status-risk .bar-solid { background: var(--ok); } 
+  .status-risk .bar-risk { background: repeating-linear-gradient(45deg, rgba(245, 158, 11, 0.2), rgba(245, 158, 11, 0.2) 5px, rgba(245, 158, 11, 0.3) 5px, rgba(245, 158, 11, 0.3) 10px); }
+
+  .status-over .bar-solid { background: var(--bad); }
+  .status-over .bar-risk { background: rgba(239, 68, 68, 0.2); }
 
   /* Mix Column */
-  .mix-list { display: flex; flex-direction: column; gap: 4px; font-size: 12px; min-width: 180px; }
-  .mix-item { display: flex; gap: 8px; color: var(--sub); }
-  .mix-tag { color: var(--text); font-weight: 500; min-width: 60px; }
-  .mix-detail { font-family: var(--font-mono); color: var(--sub); }
-
-  /* Icon Button */
+  .mix-list { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--sub); }
   .icon-btn { padding: 6px; border-radius: 6px; border: none; background: transparent; color: var(--sub); opacity: 0.5; }
   .icon-btn:hover { background: var(--bad); color: white; opacity: 1; }
 
@@ -106,10 +131,10 @@
 
 <div class="container">
   <header>
-    <h1>Capacity Counter</h1>
+    <h1>Capacity Counter <span style="font-weight:400; color:var(--sub); font-size:14px; margin-left:10px">Range Edition</span></h1>
     <div class="row">
-      <button id="resetAllBtn" class="btn ghost">Reset All Data</button>
-      <button id="saveHoursBtn" class="btn">Update Definitions</button>
+      <button id="resetAllBtn" class="btn ghost">Reset All</button>
+      <button id="saveHoursBtn" class="btn">Update Ranges</button>
     </div>
   </header>
 
@@ -119,27 +144,45 @@
       <span class="stat-val" id="totalCap">0.0</span>
     </div>
     <div class="stat-box">
-      <span class="stat-label">Hours Used</span>
-      <span class="stat-val" id="totalUsed">0.0</span>
+      <span class="stat-label">Min Usage</span>
+      <span class="stat-val" id="totalMin">0.0</span>
+      <span class="stat-sub">Confirmed work</span>
     </div>
     <div class="stat-box">
-      <span class="stat-label">Hours Remaining</span>
-      <span class="stat-val" id="totalRem" style="color:var(--ok)">0.0</span>
+      <span class="stat-label">Max Exposure</span>
+      <span class="stat-val" id="totalMax">0.0</span>
+      <span class="stat-sub">Worst case scenario</span>
     </div>
     <div class="stat-box">
-      <span class="stat-label">Team Load</span>
-      <span class="stat-val" id="totalLoad">0%</span>
+      <span class="stat-label">Risk Level</span>
+      <span class="stat-val" id="riskLevel">Low</span>
     </div>
   </section>
 
   <section class="card">
     <div class="settings-bar">
-      <span><strong>T-Shirt Definitions (Hours):</strong></span>
-      <div class="hour-input-group"><span class="mono">XS</span> <input id="hXS" type="number" step="0.5" value="1.5"></div>
-      <div class="hour-input-group"><span class="mono">S</span> <input id="hS" type="number" step="0.5" value="6"></div>
-      <div class="hour-input-group"><span class="mono">M</span> <input id="hM" type="number" step="0.5" value="14"></div>
-      <div class="hour-input-group"><span class="mono">L</span> <input id="hL" type="number" step="0.5" value="24"></div>
-      <div class="hour-input-group"><span class="mono">XL</span> <input id="hXL" type="number" step="0.5" value="32"></div>
+      <span style="color:var(--text)"><strong>Ranges (Min-Max):</strong></span>
+      
+      <div class="range-inputs">
+        <span>XS</span> 
+        <input id="minXS" type="number" step="0.5" value="0.5"> <span class="dash">-</span> <input id="maxXS" type="number" step="0.5" value="3">
+      </div>
+      <div class="range-inputs">
+        <span>S</span> 
+        <input id="minS" type="number" step="0.5" value="3"> <span class="dash">-</span> <input id="maxS" type="number" step="0.5" value="9">
+      </div>
+      <div class="range-inputs">
+        <span>M</span> 
+        <input id="minM" type="number" step="0.5" value="10"> <span class="dash">-</span> <input id="maxM" type="number" step="0.5" value="19">
+      </div>
+      <div class="range-inputs">
+        <span>L</span> 
+        <input id="minL" type="number" step="0.5" value="19"> <span class="dash">-</span> <input id="maxL" type="number" step="0.5" value="32">
+      </div>
+      <div class="range-inputs">
+        <span>XL</span> 
+        <input id="minXL" type="number" step="0.5" value="32"> <span class="dash">-</span> <input id="maxXL" type="number" step="0.5" value="45">
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -149,9 +192,9 @@
             <th style="width: 18%">Person</th>
             <th style="width: 10%">PTO (Days)</th>
             <th style="width: 22%">Task Sizes</th>
-            <th style="width: 15%">Capacity Usage</th>
+            <th style="width: 25%">Load Range (Min — Max)</th>
             <th style="width: 10%">Status</th>
-            <th style="width: 25%">Remaining Fit (Suggestions)</th>
+            <th style="width: 15%">Available (Avg)</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -161,75 +204,71 @@
 </div>
 
 <script>
-/** * STATE MANAGEMENT 
- */
-const defaultHours = { XS: 1.5, S: 6, M: 14, L: 24, XL: 32 };
+/** * STATE MANAGEMENT */
+// Default ranges
+const defaultHours = { 
+  XS: {min:0.5, max:3}, 
+  S:  {min:3, max:9}, 
+  M:  {min:10, max:19}, 
+  L:  {min:19, max:32}, 
+  XL: {min:32, max:45} // Added a clearer max for XL
+};
 
-// Initial Roster - Added Ryan Strouse here
 const initialPeople = [
   { name: "Bessie Nolan",      capacity: 57.2 },
   { name: "Olivia Reid",       capacity: 57.2 },
   { name: "Alec Lefeber",      capacity: 57.2 },
-  { name: "Ryan Strouse",      capacity: 57.2 }, // Added
+  { name: "Ryan Strouse",      capacity: 57.2 },
   { name: "Nem Ordinario",     capacity: 68.7 },
   { name: "Juan Jericho Yang", capacity: 68.7 },
 ];
 
 let appState = {
-  hours: { ...defaultHours },
+  hours: JSON.parse(JSON.stringify(defaultHours)),
   people: []
 };
 
-// Generate a clean ID
 const uuid = () => Math.random().toString(36).substr(2, 9);
 
 function init() {
-  const saved = localStorage.getItem('capacityApp_v2');
+  const saved = localStorage.getItem('capacityApp_v3_ranges');
   if (saved) {
     appState = JSON.parse(saved);
+    // Migration check: if old data format, reset or patch
+    if(!appState.hours.XS.min) appState.hours = defaultHours; 
   } else {
-    // First run setup
     appState.people = initialPeople.map(p => ({
       id: uuid(),
       name: p.name,
       capacity: p.capacity,
       ptoDays: 0,
-      used: 0,
-      counts: { XS:0, S:0, M:0, L:0, XL:0 },
-      history: [] // stack for undo logic if needed later
+      counts: { XS:0, S:0, M:0, L:0, XL:0 }
     }));
   }
-
-  // Populate Inputs
-  Object.keys(defaultHours).forEach(k => {
-    document.getElementById(`h${k}`).value = appState.hours[k];
-  });
-
+  populateInputs();
   render();
 }
 
-function save() {
-  localStorage.setItem('capacityApp_v2', JSON.stringify(appState));
-  render(); // Re-render to update totals
+function populateInputs() {
+  ['XS','S','M','L','XL'].forEach(k => {
+    document.getElementById(`min${k}`).value = appState.hours[k].min;
+    document.getElementById(`max${k}`).value = appState.hours[k].max;
+  });
 }
 
-/** * LOGIC 
- */
+function save() {
+  localStorage.setItem('capacityApp_v3_ranges', JSON.stringify(appState));
+  render();
+}
+
+/** * LOGIC */
 function updateSize(personId, size, delta) {
   const p = appState.people.find(x => x.id === personId);
-  const h = Number(appState.hours[size]);
-  
   if (delta > 0) {
     p.counts[size]++;
-    p.used += h;
-  } else {
-    if (p.counts[size] > 0) {
-      p.counts[size]--;
-      p.used -= h;
-    }
+  } else if (p.counts[size] > 0) {
+    p.counts[size]--;
   }
-  // Prevent floating point errors
-  p.used = Math.max(0, Math.round(p.used * 100) / 100);
   save();
 }
 
@@ -240,88 +279,63 @@ function updatePTO(personId, days) {
 }
 
 function resetPerson(personId) {
-  if(!confirm("Reset this person's tasks and PTO?")) return;
   const p = appState.people.find(x => x.id === personId);
-  p.used = 0;
   p.ptoDays = 0;
   p.counts = { XS:0, S:0, M:0, L:0, XL:0 };
   save();
 }
 
-/** * CALCULATIONS (The Mix Logic)
- */
-function getCombinations(remHours) {
-  if (remHours <= 0) return null;
-  const h = appState.hours;
-  
-  const calc = (priorityOrder) => {
-    let left = remHours;
-    let parts = [];
-    priorityOrder.forEach(size => {
-      const sizeH = h[size];
-      if (sizeH > 0) {
-        const count = Math.floor(left / sizeH);
-        if (count > 0) {
-          parts.push(`${count}${size}`);
-          left -= (count * sizeH);
-        }
-      }
-    });
-    return { text: parts.join(' + '), slack: left };
-  };
-
-  return {
-    big: calc(['XL', 'L', 'M', 'S', 'XS']),
-    med: calc(['M', 'L', 'S', 'XS', 'XL']),
-    sml: calc(['S', 'XS', 'M', 'L', 'XL'])
-  };
-}
-
-/** * RENDER 
- */
+/** * RENDER */
 function render() {
   const tbody = document.querySelector('#teamTable tbody');
   tbody.innerHTML = '';
 
-  let teamCap = 0;
-  let teamUsed = 0;
-  let teamRem = 0;
+  let teamCap = 0, teamMin = 0, teamMax = 0;
 
   appState.people.forEach(p => {
-    const dailyHours = p.capacity / 10; // Assuming 10 day sprint
+    const dailyHours = p.capacity / 10;
     const ptoHours = p.ptoDays * dailyHours;
     const adjCap = Math.max(0, p.capacity - ptoHours);
-    const remaining = adjCap - p.used;
-    const loadPct = adjCap > 0 ? (p.used / adjCap) * 100 : 0;
 
-    // Aggregate for dashboard
+    // Calculate Range
+    let minUsed = 0;
+    let maxUsed = 0;
+    Object.keys(p.counts).forEach(size => {
+      const count = p.counts[size];
+      minUsed += count * appState.hours[size].min;
+      maxUsed += count * appState.hours[size].max;
+    });
+
+    // Aggregates
     teamCap += adjCap;
-    teamUsed += p.used;
-    teamRem += remaining;
+    teamMin += minUsed;
+    teamMax += maxUsed;
 
-    // Status Logic
-    let statusPill = `<span class="pill ok">OK</span>`;
-    let barClass = '';
-    if (p.used > adjCap * 1.1) {
+    // Status Determination
+    // 1. Safe: Max usage is under Capacity
+    // 2. Risk: Min is under, but Max is over
+    // 3. Over: Min is over capacity
+    let statusPill = `<span class="pill ok">Safe</span>`;
+    let statusClass = 'status-ok';
+    
+    if (minUsed > adjCap) {
       statusPill = `<span class="pill bad">Over</span>`;
-      barClass = 'bad';
-    } else if (p.used > adjCap) {
-      statusPill = `<span class="pill warn">Full</span>`;
-      barClass = 'warn';
+      statusClass = 'status-over';
+    } else if (maxUsed > adjCap) {
+      statusPill = `<span class="pill warn">At Risk</span>`;
+      statusClass = 'status-risk';
     }
 
-    // Mix Logic
-    const mixes = getCombinations(remaining);
-    let mixHtml = `<span style="color:var(--sub);font-style:italic">No capacity</span>`;
-    if (remaining > 0 && mixes) {
-      mixHtml = `
-        <div class="mix-list">
-          <div class="mix-item"><span class="mix-tag">Large:</span> <span class="mix-detail">${mixes.big.text || '-'}</span></div>
-          <div class="mix-item"><span class="mix-tag">Medium:</span> <span class="mix-detail">${mixes.med.text || '-'}</span></div>
-          <div class="mix-item"><span class="mix-tag">Small:</span> <span class="mix-detail">${mixes.sml.text || '-'}</span></div>
-        </div>
-      `;
-    }
+    // Bar Widths
+    // To visualize this well, we map 0 -> Cap*1.2 (to show overflow)
+    const scaleMax = adjCap > 0 ? adjCap * 1.25 : 100; 
+    const minPct = (minUsed / scaleMax) * 100;
+    const maxPct = (maxUsed / scaleMax) * 100;
+    const capLine = (adjCap / scaleMax) * 100;
+
+    // Remaining (Use Average for simple recommendation)
+    const avgUsed = (minUsed + maxUsed) / 2;
+    const remAvg = adjCap - avgUsed;
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -329,21 +343,19 @@ function render() {
         <div class="row between">
           <div>
             <div style="font-weight:600; font-size:14px">${p.name}</div>
-            <div class="mono" style="color:var(--sub);font-size:11px">Base: ${p.capacity}h</div>
+            <div class="mono" style="color:var(--sub);font-size:11px">Cap: ${adjCap.toFixed(1)}h</div>
           </div>
-          <button class="icon-btn" onclick="resetPerson('${p.id}')" title="Reset ${p.name}">↺</button>
+          <button class="icon-btn" onclick="resetPerson('${p.id}')">↺</button>
         </div>
       </td>
       <td>
-        <div class="row">
-          <input type="number" step="0.5" min="0" value="${p.ptoDays}" onchange="updatePTO('${p.id}', this.value)">
-        </div>
+        <input type="number" step="0.5" min="0" value="${p.ptoDays}" onchange="updatePTO('${p.id}', this.value)">
       </td>
       <td>
         <div class="size-grid">
           ${['XS','S','M','L','XL'].map(s => `
             <div class="size-col">
-              <span class="size-lbl">${s}</span>
+              <span style="font-size:10px;color:var(--sub)">${s}</span>
               <button class="bubble-btn" onclick="updateSize('${p.id}', '${s}', 1)">+</button>
               <span class="count-val">${p.counts[s]}</span>
               <button class="bubble-btn" onclick="updateSize('${p.id}', '${s}', -1)">−</button>
@@ -351,46 +363,55 @@ function render() {
           `).join('')}
         </div>
       </td>
-      <td>
+      <td class="${statusClass}">
         <div class="row between" style="font-size:12px; margin-bottom:4px">
-          <span class="mono">${p.used.toFixed(1)}h</span>
-          <span style="color:var(--sub)">/ ${adjCap.toFixed(1)}h</span>
+           <span class="mono">${minUsed.toFixed(0)} <span style="color:var(--sub)">-</span> ${maxUsed.toFixed(0)} h</span>
         </div>
-        <div class="progress-track">
-          <div class="progress-fill ${barClass}" style="width: ${Math.min(loadPct, 100)}%"></div>
+        <div class="bar-container">
+          <div class="cap-marker" style="left:${capLine}%;" title="Capacity Limit"></div>
+          <div class="bar-risk" style="width:${Math.min(maxPct, 100)}%"></div>
+          <div class="bar-solid" style="width:${Math.min(minPct, 100)}%"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--sub); margin-top:2px">
+          <span>0</span>
+          <span>Max Load</span>
         </div>
       </td>
       <td>${statusPill}</td>
-      <td>${mixHtml}</td>
+      <td class="mono" style="color:${remAvg < 0 ? 'var(--bad)' : 'var(--ok)'}">
+        ${remAvg > 0 ? '~' + remAvg.toFixed(1) + 'h' : 'Full'}
+      </td>
     `;
     tbody.appendChild(tr);
   });
 
   // Update Dashboard
-  document.getElementById('totalCap').innerText = teamCap.toFixed(1);
-  document.getElementById('totalUsed').innerText = teamUsed.toFixed(1);
-  const remEl = document.getElementById('totalRem');
-  remEl.innerText = teamRem.toFixed(1);
-  remEl.style.color = teamRem < 0 ? 'var(--bad)' : 'var(--ok)';
-  
-  const teamPct = teamCap > 0 ? (teamUsed / teamCap) * 100 : 0;
-  document.getElementById('totalLoad').innerText = Math.round(teamPct) + '%';
-  document.getElementById('totalLoad').style.color = teamPct > 100 ? 'var(--bad)' : 'var(--text)';
+  document.getElementById('totalCap').innerText = teamCap.toFixed(0);
+  document.getElementById('totalMin').innerText = teamMin.toFixed(0);
+  document.getElementById('totalMax').innerText = teamMax.toFixed(0);
+
+  const riskEl = document.getElementById('riskLevel');
+  if (teamMin > teamCap) {
+    riskEl.innerText = "CRITICAL"; riskEl.style.color = "var(--bad)";
+  } else if (teamMax > teamCap) {
+    riskEl.innerText = "High Risk"; riskEl.style.color = "var(--warn)";
+  } else {
+    riskEl.innerText = "Healthy"; riskEl.style.color = "var(--ok)";
+  }
 }
 
-/** * EVENT LISTENERS 
- */
+/** * EVENTS */
 document.getElementById('saveHoursBtn').addEventListener('click', () => {
   ['XS','S','M','L','XL'].forEach(k => {
-    appState.hours[k] = parseFloat(document.getElementById(`h${k}`).value) || 0;
+    appState.hours[k].min = parseFloat(document.getElementById(`min${k}`).value) || 0;
+    appState.hours[k].max = parseFloat(document.getElementById(`max${k}`).value) || 0;
   });
   save();
-  alert('Hours definitions updated!');
 });
 
 document.getElementById('resetAllBtn').addEventListener('click', () => {
-  if (confirm("Are you sure you want to wipe ALL data?")) {
-    localStorage.removeItem('capacityApp_v2');
+  if (confirm("Reset everything?")) {
+    localStorage.removeItem('capacityApp_v3_ranges');
     location.reload();
   }
 });
